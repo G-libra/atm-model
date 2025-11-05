@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ thống ATM</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="atm-container">
+        <div class="atm-machine">
+            <!-- Header -->
+            <div class="atm-header">
+                <div class="bank-logo">🏦 VIETCOMBANK</div>
+                <div class="atm-id">ATM ID: VCB-2025</div>
+            </div>
+
+            <!-- Screen -->
+            <div class="atm-screen">
+                <!-- Login Screen -->
+                <div id="loginScreen" class="screen active">
+                    <h2>🏧 VIETCOMBANK ATM</h2>
+                    <p class="subtitle">Vui lòng nhập thông tin thẻ</p>
+                    <div class="form-group">
+                        <label>Số thẻ</label>
+                        <input type="text" id="cardNumber" placeholder="Nhập 6 chữ số" maxlength="6">
+                    </div>
+                    <div class="form-group">
+                        <label>Mã PIN</label>
+                        <input type="password" id="pin" placeholder="Nhập 4 chữ số" maxlength="4">
+                    </div>
+                    <button class="btn btn-primary" onclick="login()">Đăng nhập</button>
+                    <div id="loginError" class="error-message"></div>
+                    <div class="info-box">
+                        <p><strong>💡 Hướng dẫn:</strong></p>
+                        <p>Nhập số thẻ (6 chữ số) và mã PIN (4 chữ số) để đăng nhập</p>
+                        <p>Nếu bạn chưa có tài khoản, vui lòng liên hệ quản trị viên</p>
+                    </div>
+                    <button class="btn btn-secondary" onclick="showDemoAccounts()" style="margin-top: 10px;">
+                        📋 Show TK demo
+                    </button>
+                </div>
+
+                <!-- Main Menu Screen -->
+                <div id="menuScreen" class="screen">
+                    <div class="welcome-message">
+                        <h3>Xin chào, <span id="userName"></span>!</h3>
+                        <p class="card-info">Thẻ: <span id="displayCard"></span></p>
+                    </div>
+                    <div class="menu-buttons">
+                        <button class="btn btn-menu" onclick="showBalance()">
+                            <span class="icon">💰</span>
+                            Kiểm tra số dư
+                        </button>
+                        <button class="btn btn-menu" onclick="showWithdraw()">
+                            <span class="icon">💵</span>
+                            Rút tiền
+                        </button>
+                        <button class="btn btn-menu" onclick="showTransfer()">
+                            <span class="icon">💳</span>
+                            Chuyển tiền
+                        </button>
+                        <button class="btn btn-menu" onclick="showHistory()">
+                            <span class="icon">📜</span>
+                            Lịch sử giao dịch
+                        </button>
+                        <button class="btn btn-danger" onclick="logout()">
+                            <span class="icon">🚪</span>
+                            Thoát
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Balance Screen -->
+                <div id="balanceScreen" class="screen">
+                    <h2>💰 Số dư tài khoản</h2>
+                    <div class="balance-display">
+                        <div class="balance-amount" id="balanceAmount">0 VNĐ</div>
+                        <p class="balance-time" id="balanceTime"></p>
+                    </div>
+                    <button class="btn btn-secondary" onclick="showMenu()">Quay lại</button>
+                </div>
+
+                <!-- Withdraw Screen -->
+                <div id="withdrawScreen" class="screen">
+                    <h2>💵 Rút tiền</h2>
+                    <p class="subtitle">Chọn số tiền hoặc nhập số tiền khác</p>
+                    <div class="withdraw-buttons">
+                        <button class="btn btn-amount" onclick="withdraw(100000)">100,000 VNĐ</button>
+                        <button class="btn btn-amount" onclick="withdraw(200000)">200,000 VNĐ</button>
+                        <button class="btn btn-amount" onclick="withdraw(500000)">500,000 VNĐ</button>
+                        <button class="btn btn-amount" onclick="withdraw(1000000)">1,000,000 VNĐ</button>
+                        <button class="btn btn-amount" onclick="withdraw(2000000)">2,000,000 VNĐ</button>
+                        <button class="btn btn-amount" onclick="withdraw(5000000)">5,000,000 VNĐ</button>
+                    </div>
+                    <div class="form-group">
+                        <label>Số tiền khác (bội số của 50,000)</label>
+                        <input type="number" id="customAmount" placeholder="Nhập số tiền" step="50000">
+                        <button class="btn btn-primary" onclick="withdrawCustom()">Xác nhận</button>
+                    </div>
+                    <div id="withdrawError" class="error-message"></div>
+                    <button class="btn btn-secondary" onclick="showMenu()">Quay lại</button>
+                </div>
+
+                <!-- Receipt Screen -->
+                <div id="receiptScreen" class="screen">
+                    <h2>✅ Giao dịch thành công</h2>
+                    <div class="receipt">
+                        <div class="receipt-header">BIÊN LAI RÚT TIỀN</div>
+                        <div class="receipt-line"></div>
+                        <div class="receipt-item">
+                            <span>Loại giao dịch:</span>
+                            <span>Rút tiền</span>
+                        </div>
+                        <div class="receipt-item">
+                            <span>Số tiền:</span>
+                            <span id="receiptAmount">0 VNĐ</span>
+                        </div>
+                        <div class="receipt-item">
+                            <span>Thời gian:</span>
+                            <span id="receiptTime"></span>
+                        </div>
+                        <div class="receipt-line"></div>
+                        <div class="receipt-item highlight">
+                            <span>Số dư còn lại:</span>
+                            <span id="receiptBalance">0 VNĐ</span>
+                        </div>
+                        <div class="receipt-footer">Cảm ơn quý khách đã sử dụng dịch vụ!</div>
+                    </div>
+                    <button class="btn btn-primary" onclick="showMenu()">Hoàn tất</button>
+                </div>
+
+                <!-- History Screen -->
+                <div id="historyScreen" class="screen">
+                    <h2>📜 Lịch sử giao dịch</h2>
+                    <div id="transactionList" class="transaction-list">
+                        <p class="no-data">Chưa có giao dịch nào</p>
+                    </div>
+                    <button class="btn btn-secondary" onclick="showMenu()">Quay lại</button>
+                </div>
+
+                <!-- Transfer Screen -->
+                <div id="transferScreen" class="screen">
+                    <h2>💳 Chuyển tiền</h2>
+                    <p class="subtitle">Nhập thông tin người nhận</p>
+                    <div class="form-group">
+                        <label>Số thẻ người nhận</label>
+                        <input type="text" id="recipientCard" placeholder="Nhập 6 chữ số" maxlength="6">
+                    </div>
+                    <div class="form-group">
+                        <label>Số tiền chuyển (VNĐ)</label>
+                        <input type="number" id="transferAmount" placeholder="Tối thiểu 10,000 VNĐ" min="10000">
+                    </div>
+                    <div class="form-group">
+                        <label>Nội dung chuyển tiền (tùy chọn)</label>
+                        <input type="text" id="transferMessage" placeholder="VD: Tiền ăn, Trả nợ..." maxlength="50">
+                    </div>
+                    <button class="btn btn-primary" onclick="confirmTransfer()">Xác nhận chuyển</button>
+                    <div id="transferError" class="error-message"></div>
+                    <button class="btn btn-secondary" onclick="showMenu()">Quay lại</button>
+                </div>
+
+                <!-- Transfer Receipt Screen -->
+                <div id="transferReceiptScreen" class="screen">
+                    <h2>✅ Chuyển tiền thành công</h2>
+                    <div class="receipt">
+                        <div class="receipt-header">BIÊN LAI CHUYỂN TIỀN</div>
+                        <div class="receipt-line"></div>
+                        <div class="receipt-item">
+                            <span>Người nhận:</span>
+                            <span id="transferRecipientName"></span>
+                        </div>
+                        <div class="receipt-item">
+                            <span>Số thẻ:</span>
+                            <span id="transferRecipientCard"></span>
+                        </div>
+                        <div class="receipt-item">
+                            <span>Số tiền:</span>
+                            <span id="transferReceiptAmount" class="text-red">0 VNĐ</span>
+                        </div>
+                        <div class="receipt-item">
+                            <span>Nội dung:</span>
+                            <span id="transferReceiptMessage"></span>
+                        </div>
+                        <div class="receipt-item">
+                            <span>Thời gian:</span>
+                            <span id="transferReceiptTime"></span>
+                        </div>
+                        <div class="receipt-line"></div>
+                        <div class="receipt-item highlight">
+                            <span>Số dư còn lại:</span>
+                            <span id="transferReceiptBalance">0 VNĐ</span>
+                        </div>
+                        <div class="receipt-footer">Giao dịch đã được xử lý thành công!</div>
+                    </div>
+                    <button class="btn btn-primary" onclick="showMenu()">Hoàn tất</button>
+                </div>
+            </div>
+
+            <!-- Card Slot -->
+            <div class="card-slot">
+                <div class="slot-label">📇 CHÈN THẺ</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
