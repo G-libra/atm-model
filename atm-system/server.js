@@ -1,3 +1,4 @@
+require('dotenv').config
 const express = require('express');
 const path = require('path');
 const { connectDB, initDatabase, sql } = require('./config/database');
@@ -7,8 +8,14 @@ const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(express.json());
+app.use(express.urlencoded({ extended: true}));
 app.use(express.static('public'));
 
+// request logging middleware
+app.use((red,res,next)=>{
+  console.log(`${new Date().toISOString()}-${red.method} $(red.path)`);
+  next();
+});
 // Khởi tạo database
 let pool;
 const initServer = async () => {
@@ -25,7 +32,9 @@ const initServer = async () => {
 app.post('/api/login', async (req, res) => {
   try {
     const { cardNumber, pin } = req.body;
-    
+    if (!cardNumber|| !pin){
+      return res.json({ success:false,message:'Vui lòng nhập đẩy đủ thông tin!'})
+    }
     const result = await pool.request()
       .input('cardNumber', sql.NVarChar, cardNumber)
       .input('pin', sql.NVarChar, pin)
@@ -96,8 +105,12 @@ app.post('/api/withdraw', async (req, res) => {
     }
     
     // Kiểm tra giới hạn
-    if (amount > 5000000) {
-      return res.json({ success: false, message: 'Số tiền rút tối đa là 5,000,000 VNĐ!' });
+    if (amount > 50000000) {
+      return res.json({ success: false, message: 'Số tiền rút tối đa là 50,000,000 VNĐ!' });
+    }
+    // Số tiền rút tối thiểu
+    if( amount < 50000){
+      return res.json({ success: false, message:'Số tiền rút tối thiểu là 50,000 VNĐ!'})
     }
     
     await transaction.begin();
@@ -119,8 +132,15 @@ app.post('/api/withdraw', async (req, res) => {
       await transaction.rollback();
       return res.json({ success: false, message: 'Số dư không đủ!' });
     }
-    
+    // Kiểm tra số dư tối thiểu 50,000 VNĐ
     const newBalance = user.Balance - amount;
+    if( newBalance < 50000){
+      await transaction.rollback();
+      return res.json({
+        success: false,
+        message: 'Số dư tối thiểu phải giữ lại là 50,000 VNĐ! Vui lòng giảm số tiền rút'
+      });
+    }
     
     // Cập nhật số dư
     await transaction.request()
@@ -209,10 +229,16 @@ app.post('/api/transfer', async (req, res) => {
       await transaction.rollback();
       return res.json({ success: false, message: 'Số dư không đủ để thực hiện giao dịch!' });
     }
-    
+    // Kiển tra số dư tối thiểu 50,000 VNĐ!
     const fromNewBalance = fromUser.Balance - amount;
+    if( fromNewBalance< 50000){
+      await transaction.rollback();
+      return res.json({
+        success: false,
+        message: 'Số dư tối thiểu phải giữ lại là 50.000 VNĐ! Vui lòng giảm số tiền chuyển'
+      });
+    }
     const toNewBalance = toUser.Balance + amount;
-    
     // Cập nhật số dư người gửi
     await transaction.request()
       .input('balance', sql.Decimal(18, 2), fromNewBalance)
@@ -347,7 +373,78 @@ app.get('/api/demo-accounts', async (req, res) => {
     res.json({ success: false, message: 'Lỗi server!' });
   }
 });
+// Admin: Create user
+app.post('/api/admin/create-user', async (req, res) => {
+  try {
+    const { cardNumber, pin, name, balance, email, phone } = req.body;
+    
+    // Validate
+    if (!cardNumber || !pin || !name) {
+      return res.json({ success: false, message: 'Thiếu thông tin bắt buộc!' });
+    }
+    
+    if (cardNumber.length !== 6) {
+      return res.json({ success: false, message: 'Số thẻ phải có 6 chữ số!' });
+    }
+    
+    if (pin.length !== 4) {
+      return res.json({ success: false, message: 'PIN phải có 4 chữ số!' });
+    }
+    
+    // Check existing
+    const existing = await pool.request()
+      .input('cardNumber', sql.NVarChar, cardNumber)
+      .query('SELECT Id FROM Users WHERE CardNumber = @cardNumber');
+    
+    if (existing.recordset.length > 0) {
+      return res.json({ success: false, message: 'Số thẻ đã tồn tại!' });
+    }
+    
+    // Insert new user
+    await pool.request()
+      .input('cardNumber', sql.NVarChar, cardNumber)
+      .input('pin', sql.NVarChar, pin)
+      .input('name', sql.NVarChar, name)
+      .input('balance', sql.Decimal(18, 2), balance || 0)
+      .input('email', sql.NVarChar, email || '')
+      .input('phone', sql.NVarChar, phone || '')
+      .query(`
+        INSERT INTO Users (CardNumber, Pin, Name, Balance, Email, Phone)
+        VALUES (@cardNumber, @pin, @name, @balance, @email, @phone)
+      `);
+    
+    res.json({ success: true, message: 'Tạo tài khoản thành công!' });
+    
+  } catch (error) {
+    console.error('Create user error:', error);
+    res.json({ success: false, message: 'Lỗi server!' });
+  }
+});
 
+// Health check
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+});
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({ error: 'Not found' });
+});
+
+// Error handler
+app.use((err, req, res, next) => {
+  console.error('Server error:', err);
+  res.status(500).json({ error: 'Internal server error' });
+});
+
+// Graceful shutdown
+process.on('SIGINT', async () => {
+  console.log('\n🛑 Shutting down gracefully...');
+  if (pool) {
+    await pool.close();
+  }
+  process.exit(0);
+});
 // Khởi động server
 initServer().then(() => {
   app.listen(PORT, () => {
